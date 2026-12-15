@@ -1,0 +1,30 @@
+name: 🔨 Code builder
+description: Develop a new feature or enhancement for project workflow.
+body:
+ - type: dropdown
+   id: feature-type
+   attributes:
+     label: Does code add core or optional functionality to the workflow?
+     options:
+       - Core (default)
+       - Optional
+       - To Be Determine
+     default: 0
+   validations:
+     required: true
+ - type: input
+   id: Software
+   attributes:
+     label: What software (and version) are you using?
+     placeholder: e.g. R v4.5.1
+   validations:
+     required: true
+ - type: textarea
+   id: Task-description
+   attributes:
+     label: Please provide context about the feature or enhancement.
+     description: |
+      - 💡**Tip:** Tag related issues or references here.
+     placeholder: Add description here...
+   validations:
+     required: true
