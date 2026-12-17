@@ -8,7 +8,7 @@ rule gen_strain_db:
     benchmark:
         f"{BENCHDIR}/gen_strain_db.benchmark"
     conda:
-        "../envs/strain_db.yaml"
+        pixi_env("strain-db")
     params:
         email=config["email"],
     shell:

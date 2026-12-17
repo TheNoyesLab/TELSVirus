@@ -1,4 +1,4 @@
-name: strain_db
+name: strain-db
 channels:
   - conda-forge
   - bioconda

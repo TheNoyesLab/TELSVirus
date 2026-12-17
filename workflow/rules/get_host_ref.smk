@@ -6,7 +6,7 @@ rule get_host_ref:
     benchmark:
         f"{BENCHDIR}/get_host_ref.benchmark"
     conda:
-        "../envs/get_host.yaml"
+        pixi_env("get-host")
     params:
         organism=HOST,
     shell:

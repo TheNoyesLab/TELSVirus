@@ -6,3 +6,6 @@ resources/downloaded_ref_files/
 results/
 telsvirus_biosamples/
 rvhaplo_test/
+# pixi environments
+.pixi/*
+!.pixi/config.toml

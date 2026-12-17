@@ -1,4 +1,6 @@
 from snakemake.utils import min_version
+import os, ast, glob
+
 
 min_version("7.12.1")
 
@@ -27,6 +29,10 @@ OUTDIR = OUTPUT + RUNID
 LOGDIR = f"{OUTDIR}/snakemake_logs"
 BENCHDIR = f"{OUTDIR}/snakemake_benchmarks"
 SAMPLES = [f for f in os.listdir(READS) if not f.startswith(".")]
+PIXI_ENVS = os.path.abspath(os.path.join(workflow.basedir, "..", ".pixi", "envs"))
+
+def pixi_env(name):
+    return os.path.join(PIXI_ENVS, name)
 
 
 def get_samples_with_viral_targets(wildcards):
@@ -102,7 +108,7 @@ rule viral_bed:
     benchmark:
         f"{BENCHDIR}/viral_bed.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     shell:
         "samtools faidx {input.viruses:q}; "
         "cat {input.viruses:q}.fai | "
@@ -121,7 +127,7 @@ rule concat_parts:
     benchmark:
         f"{BENCHDIR}/{{sample}}_concat_parts.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     shell:
         "cat {input.reads:q}/* > {output.fastq:q}"
 
@@ -137,7 +143,7 @@ rule start_read_count:
     benchmark:
         f"{BENCHDIR}/{{sample}}_read_counts.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     shell:
         "bash workflow/scripts/start_counts.sh {input.fastq:q} {output.counts:q}"
 
@@ -154,7 +160,7 @@ rule trim_reads:
     benchmark:
         f"{BENCHDIR}/{{sample}}_trim_reads.benchmark"
     conda:
-        "envs/trimming.yaml"
+        pixi_env("trimming")
     params:
         crop=CROPLEN,
         barcodes=BARCODES,
@@ -178,7 +184,7 @@ rule hard_trim_count:
     benchmark:
         f"{BENCHDIR}/{{sample}}_hard_trim_count.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     shell:
         "cat {input.log:q} | "
         "awk '{{ if ($0 ~ /short/) print }}' | "
@@ -195,7 +201,7 @@ rule chimeric_count:
     benchmark:
         f"{BENCHDIR}/{{sample}}_chimer_count.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     shell:
         "gzip -dc {input.fastq:q} | "
         "awk '{{ if ($0 ~ /_A/ || $0 ~ /_B/) print $0 }}' | "
@@ -213,7 +219,7 @@ rule bin_reads_by_length:
     benchmark:
         f"{BENCHDIR}/{{sample}}_bin_reads.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     params:
         outdir=f"{OUTDIR}/{{sample}}_read_bins",
     shell:
@@ -233,7 +239,7 @@ rule cluster_reads:
     benchmark:
         f"{BENCHDIR}/{{sample}}_cluster_reads.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     params:
         similarity_threshold=SIMILARITY,
         indir=f"{OUTDIR}/{{sample}}_read_bins",
@@ -258,7 +264,7 @@ rule blat_clustered_reads:
     benchmark:
         f"{BENCHDIR}/{{sample}}_blat.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     threads: 32
     params:
         rc=f"{OUTDIR}/{{sample}}_read_clusters/",
@@ -285,7 +291,7 @@ rule find_duplicates:
     benchmark:
         f"{BENCHDIR}/{{sample}}_find_dups.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     threads: 8
     params:
         similarity_threshold=SIMILARITY,
@@ -311,7 +317,7 @@ rule merge_duplicates_lists:
     benchmark:
         f"{BENCHDIR}/{{sample}}_merge_dups_lists.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     params:
         indir=f"{OUTDIR}/{{sample}}_duplicate_txts",
     shell:
@@ -330,7 +336,7 @@ rule deduplicate:
     benchmark:
         f"{BENCHDIR}/{{sample}}_dedup.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     shell:
         "python workflow/scripts/deduplicate.py "
         "--reads {input.reads:q} "
@@ -350,7 +356,7 @@ rule pre_dedup_read_lengths:
     benchmark:
         f"{BENCHDIR}/{{sample}}_pre_dedup_rl.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     shell:
         "python workflow/scripts/read_lengths.py "
         "--infile {input.fastq:q} "
@@ -367,7 +373,7 @@ rule post_dedup_read_lengths:
     benchmark:
         f"{BENCHDIR}/{{sample}}_post_dedup_rl.benchmark"
     conda:
-        "envs/deduplication.yaml"
+        pixi_env("deduplication")
     shell:
         "python workflow/scripts/read_lengths.py "
         "--infile {input.fastq:q} "
@@ -386,7 +392,7 @@ rule align_reads_to_host:
     benchmark:
         f"{BENCHDIR}/{{sample}}_ato_host.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     shell:
         "minimap2 --secondary=no "
@@ -405,7 +411,7 @@ rule host_sam_to_bam:
     benchmark:
         f"{BENCHDIR}/{{sample}}_host_sam2bam.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     shell:
         "samtools view -Sb {input.sam:q} | samtools sort -@ {threads} -o {output.bam:q}"
@@ -422,7 +428,7 @@ rule remove_host_dna:
     benchmark:
         f"{BENCHDIR}/{{sample}}_host_removal.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 10
     shell:
         "samtools index {input.bam:q} && "
@@ -442,7 +448,7 @@ rule non_host_reads:
     benchmark:
         f"{BENCHDIR}/{{sample}}_non_host_reads.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 4
     shell:
         "samtools fastq {input.bam:q} | bgzip -@ {threads} -c > {output.fastq:q}"
@@ -459,7 +465,7 @@ rule host_removal_stats:
     benchmark:
         f"{BENCHDIR}/host_removal_stats.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     shell:
         "python workflow/scripts/samtools_idxstats.py -i {input:q} -o {output:q}"
 
@@ -476,7 +482,7 @@ rule align_to_viruses_for_stats_no_secondary:
     benchmark:
         f"{BENCHDIR}/{{sample}}_ato_viruses_4stats.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     shell:
         "minimap2 "
@@ -499,7 +505,7 @@ rule viruses_alignment_stats:
     benchmark:
         f"{BENCHDIR}/{{sample}}_stat_align.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     params:
         cutoff=CUTOFF,
@@ -529,7 +535,7 @@ rule merge_viral_alignment_stats:
     benchmark:
         f"{BENCHDIR}/merge_viral_stats.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     shell:
         "python workflow/scripts/samtools_idxstats.py -i {input:q} -o {output:q}"
 
@@ -545,7 +551,7 @@ rule on_target_stats:
     benchmark:
         f"{BENCHDIR}/on_target_stats.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     shell:
         "python workflow/scripts/merge_stats.py "
         "--host_stats {input.host_stats:q} "
@@ -565,7 +571,7 @@ rule align_to_viruses_with_secondary:
     benchmark:
         f"{BENCHDIR}/{{sample}}_ato_viruses.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     shell:
         "minimap2 "
@@ -587,7 +593,7 @@ rule viruses_sam_to_bam:
     benchmark:
         f"{BENCHDIR}/{{sample}}_viral_sam2bam.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     params:
         cutoff=CUTOFF,
@@ -618,7 +624,7 @@ rule reads_per_strain:
     benchmark:
         f"{BENCHDIR}/{{sample}}_reads_per_strain.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     shell:
         "python workflow/scripts/summarize_idxstats.py "
         "--infile {input.stats:q} "
@@ -636,7 +642,7 @@ rule filter_reads_per_strain:
     benchmark:
         f"{BENCHDIR}/{{sample}}_filtered_reads_per_strain.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     shell:
         "cat {input.tsv:q} | awk -F'\t' '{{ if($3 > 0) print}}' > {output.tsv:q}"
 
@@ -652,7 +658,7 @@ rule mpileup:
     benchmark:
         f"{BENCHDIR}/{{sample}}_mpileup.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 10
     shell:
         "samtools mpileup --output-QNAME {input.bam:q} | "
@@ -673,7 +679,7 @@ rule find_viral_targets:
     benchmark:
         f"{BENCHDIR}/{{sample}}_viral_targets.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     params:
         email=EMAIL,
     shell:
@@ -701,7 +707,7 @@ checkpoint get_viral_genomes:
     benchmark:
         f"{BENCHDIR}/{{sample}}_get_viral_genomes.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     params:
         succeed=f"{OUTDIR}/{{sample}}_VIRAL_TARGETS_FOUND",
         fail=f"{OUTDIR}/{{sample}}_NO_VIRAL_TARGETS",
@@ -726,7 +732,7 @@ rule add_sample_info:
     benchmark:
         f"{BENCHDIR}/{{sample}}_add_sample_info.benchmark"
     conda:
-        "envs/default.yaml"
+        pixi_env("dev")
     params:
         run_id=RUNID,
         sample_id="{sample}",
@@ -748,7 +754,7 @@ rule split_viral_genomes:
     benchmark:
         f"{BENCHDIR}/{{sample}}_split_viral_genomes.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     params:
         outdir=f"{OUTDIR}/{{sample}}_viral_refs/",
     shell:
@@ -766,7 +772,7 @@ rule align_to_target_virus:
     benchmark:
         f"{BENCHDIR}/{{sample}}_align_to_targets.benchmark"
     conda:
-        "envs/alignment.yaml"
+        pixi_env("alignment")
     threads: 32
     params:
         indir=f"{OUTDIR}/{{sample}}_viral_refs/",
@@ -792,7 +798,7 @@ rule run_rvhaplo:
     benchmark:
         f"{BENCHDIR}/{{sample}}_run_rvhaplo.benchmark"
     conda:
-        "envs/rvhaplo.yaml"
+        pixi_env("rvhaplo")
     threads: 32
     params:
         sample="{sample}",
@@ -823,7 +829,7 @@ rule parse_rvhaplo_out:
     benchmark:
         f"{BENCHDIR}/{{sample}}_parse_rvhaplo.benchmark"
     conda:
-        "envs/rvhaplo.yaml"
+        pixi_env("rvhaplo")
     params:
         indir=f"{OUTDIR}/{{sample}}_rvhaplo_out/",
     shell:

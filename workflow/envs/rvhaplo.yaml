@@ -2,12 +2,11 @@ name: rvhaplo
 channels:
   - conda-forge
   - bioconda
-  - anaconda
 dependencies:
   - python
   - samtools
   - medaka=2.2.2
-  - scipy=1.15.3
+  - scipy=1.17.0
   - pandas
   - tqdm
   - pysam
